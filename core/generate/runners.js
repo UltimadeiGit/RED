@@ -143,7 +143,8 @@ function commandRunner({ preset, argv: custom, model, allowRun = false, timeoutM
       fs.writeFileSync(file, whole);
       const argv = spec.argv.map((a) => a.replace('{prompt_file}', file).replace('{prompt}', whole));
       return new Promise((resolve, reject) => {
-        const child = spawn(argv[0], argv.slice(1), { cwd: root, stdio: ['pipe', 'pipe', 'pipe'] });
+        const useShell = process.platform === 'win32' && isWindowsBatch(argv[0]);
+        const child = spawn(argv[0], argv.slice(1), { cwd: root, stdio: ['pipe', 'pipe', 'pipe'], shell: useShell });
         let out = '';
         let err = '';
         const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMinutes * 60_000);
@@ -185,6 +186,18 @@ function makeRunner(opts) {
 
 function splitArgs(s) {
   return (s.match(/"[^"]*"|'[^']*'|\S+/g) || []).map((a) => a.replace(/^["']|["']$/g, ''));
+}
+
+function isWindowsBatch(cmd) {
+  if (/\.(cmd|bat)$/i.test(cmd)) return true;
+  if (/[\\/]/.test(cmd) || path.extname(cmd)) return false;
+  const exts = (process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean);
+  for (const dir of (process.env.PATH || '').split(';').filter(Boolean)) {
+    for (const ext of exts) {
+      if (fs.existsSync(path.join(dir, `${cmd}${ext}`))) return /^\.(cmd|bat)$/i.test(ext);
+    }
+  }
+  return false;
 }
 
 module.exports = { makeRunner, anthropicRunner, commandRunner, PRESETS };

@@ -455,7 +455,8 @@ class Generator {
 // --- helpers ------------------------------------------------------------------------
 
 function sha(buf) {
-  return crypto.createHash('sha256').update(buf).digest('hex').slice(0, 16);
+  const text = (Buffer.isBuffer(buf) ? buf.toString('utf8') : String(buf)).replace(/\r\n/g, '\n');
+  return crypto.createHash('sha256').update(text).digest('hex').slice(0, 16);
 }
 
 async function pool(items, n, fn) {

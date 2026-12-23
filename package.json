@@ -9,7 +9,7 @@
   "scripts": {
     "test": "node --test test/"
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "markdown-it": "^15.0.3"
