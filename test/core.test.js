@@ -1,0 +1,122 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { resolve, hashLines } = require('../core/anchor');
+const { parse, setMeta } = require('../core/format');
+const { Workspace } = require('../core/project');
+const { check, fix, ack } = require('../core/check');
+
+const SRC = ['fn a() {', '    one();', '}', '', 'fn b() {', '    two();', '}'];
+const anchorB = { start: 5, end: 7, sym: 'fn b', hash: hashLines(SRC.slice(4, 7)) };
+
+test('unchanged code is ok', () => {
+  assert.strictEqual(resolve(anchorB, SRC.join('\n')).status, 'ok');
+});
+
+test('CRLF and reindenting are not changes', () => {
+  const text = SRC.map((l) => l.replace(/^ {4}/, '\t')).join('\r\n');
+  assert.strictEqual(resolve(anchorB, text).status, 'ok');
+});
+
+test('lines added above move the note', () => {
+  const r = resolve(anchorB, ['// hi', '// there', ...SRC].join('\n'));
+  assert.deepStrictEqual([r.status, r.start, r.end], ['moved', 7, 9]);
+});
+
+test('reflowed code is found and is not a change', () => {
+  const text = [...SRC.slice(0, 4), 'fn b() { two(); }'].join('\n');
+  const r = resolve(anchorB, text);
+  assert.deepStrictEqual([r.status, r.start, r.end], ['moved', 5, 5]);
+});
+
+test('an edited body is a change, found again by its symbol', () => {
+  const text = ['// new', ...SRC.slice(0, 5), '    three();', '}'].join('\n');
+  const r = resolve(anchorB, text);
+  assert.deepStrictEqual([r.status, r.start], ['changed', 6]);
+});
+
+test('deleted code is lost', () => {
+  assert.strictEqual(resolve(anchorB, SRC.slice(0, 3).join('\n')).status, 'lost');
+});
+
+test('parsing notes, parts and links', () => {
+  const f = parse([
+    'Preamble.', '', '## lease', 'at: 3-5', 'kind: purpose runtime', 'concepts: at-least-once',
+    '', 'Body with [[#other|a link]] and [[core:concept:queue]].', '', '### answer', 'Secret.',
+    '', '## other', 'kind: concept', '', '```', '## not a note', '```',
+  ].join('\n'));
+  assert.strictEqual(f.notes.length, 2);
+  const [s, o] = f.notes;
+  assert.deepStrictEqual(s.kinds, ['purpose', 'runtime']);
+  assert.strictEqual(s.parts.answer, 'Secret.');
+  assert.deepStrictEqual(s.links.map((l) => l.target), ['#other', 'core:concept:queue', 'concept:at-least-once']);
+  assert.match(o.body, /## not a note/);
+});
+
+test('setMeta changes only metadata and keeps line endings', () => {
+  const text = '## a\r\nat: 1\r\nkind: x\r\n\r\nbody\r\n';
+  const out = setMeta(text, 'a', { at: '2-3', hash: 'abc' });
+  assert.strictEqual(out, '## a\r\nat: 2-3\r\nkind: x\r\nhash: abc\r\n\r\nbody\r\n');
+});
+
+function tempProjects() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'red-'));
+  const libDir = path.join(dir, 'lib');
+  const app = path.join(libDir, 'app');
+  fs.mkdirSync(app, { recursive: true });
+  fs.writeFileSync(path.join(libDir, 'red.toml'), 'name = "lib"\n');
+  fs.writeFileSync(path.join(libDir, 'lib.rs'), SRC.join('\n'));
+  fs.writeFileSync(path.join(libDir, 'lib.rs.red'), [
+    '## file', 'at: file', 'kind: overview', '', 'Two functions. See [[#b]].', '',
+    '## b', 'at: 5-7', 'sym: fn b', 'kind: purpose', '', 'Calls two. A [[concept:calling]].', '',
+  ].join('\n'));
+  fs.writeFileSync(path.join(libDir, 'concepts.red'), '## calling\nkind: concept\n\nCalling things.\n');
+  fs.writeFileSync(path.join(app, 'red.toml'), 'name = "app"\n[depends]\nlib = ".."\n');
+  fs.writeFileSync(path.join(app, 'main.rs'), 'fn main() {\n    b();\n}\n');
+  fs.writeFileSync(path.join(app, 'main.rs.red'), [
+    '## file', 'at: file', 'kind: overview', '', 'Starts by calling [[lib:lib.rs#b]].', '',
+  ].join('\n'));
+  return { libDir, app };
+}
+
+test('a project and its dependency: fix, drift, ack and upstream changes', () => {
+  const { libDir, app } = tempProjects();
+  let ws = new Workspace();
+  let p = ws.load(app);
+  assert.ok(check(p).some((i) => i.code === 'unstamped'));
+  fix(ws.load(libDir));
+  fix(p);
+  assert.deepStrictEqual(check(p).filter((i) => i.severity === 'error'), []);
+
+  // Lines added above: fixable without review.
+  fs.writeFileSync(path.join(libDir, 'lib.rs'), ['// note', ...SRC].join('\n'));
+  ws = new Workspace();
+  p = ws.load(app);
+  const lib = p.deps.get('lib');
+  assert.deepStrictEqual(check(lib).filter((i) => i.severity === 'error').map((i) => i.code), ['moved']);
+  fix(lib);
+  assert.strictEqual(check(lib).filter((i) => i.severity === 'error').length, 0);
+
+  // The body of b changes: the library note must be reviewed, and once it has
+  // been, the app's note that links to it must be too.
+  fs.writeFileSync(path.join(libDir, 'lib.rs'), ['// note', ...SRC.slice(0, 5), '    three();', '}'].join('\n'));
+  ws = new Workspace();
+  p = ws.load(app);
+  const codes = () => check(p.deps.get('lib')).concat(check(p)).filter((i) => i.severity === 'error').map((i) => i.code);
+  assert.deepStrictEqual(codes(), ['changed']);
+  ack(p.deps.get('lib').notes.find((n) => n.id === 'b'));
+  assert.deepStrictEqual(codes(), ['upstream']);
+  ack(p.notes[0]);
+  assert.deepStrictEqual(codes(), []);
+});
+
+test('islands are errors', () => {
+  const { app } = tempProjects();
+  fs.appendFileSync(path.join(app, 'main.rs.red'), '');
+  fs.writeFileSync(path.join(app, 'alone.red'), '## alone\nkind: concept\n\nNobody links here.\n');
+  const p = new Workspace().load(app);
+  assert.ok(check(p).some((i) => i.code === 'island'));
+});

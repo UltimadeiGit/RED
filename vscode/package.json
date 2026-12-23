@@ -1,0 +1,196 @@
+{
+  "name": "red",
+  "displayName": "RED: Richly Embedded Documentation",
+  "description": "Notes, paths, activities, demos and a tutor, woven through a codebase so you can learn it by doing.",
+  "version": "0.1.0",
+  "publisher": "red",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Education",
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/red.toml"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Demos, checks and sandboxes run code from the project, so they need a trusted workspace."
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "red",
+        "aliases": [
+          "RED notes"
+        ],
+        "extensions": [
+          ".red"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "red",
+        "scopeName": "text.red",
+        "path": "./syntaxes/red.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.markdown": "markdown"
+        }
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "red",
+          "title": "RED",
+          "icon": "media/red.svg"
+        }
+      ]
+    },
+    "views": {
+      "red": [
+        {
+          "id": "red.paths",
+          "name": "Paths"
+        },
+        {
+          "id": "red.fileNotes",
+          "name": "Notes in this file"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "red.askTutor",
+        "title": "Ask the tutor about this",
+        "category": "RED",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "red.showGraph",
+        "title": "Explore the concept graph",
+        "category": "RED",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "red.showNotesHere",
+        "title": "Show the notes here",
+        "category": "RED"
+      },
+      {
+        "command": "red.openPanel",
+        "title": "Open the RED panel",
+        "category": "RED"
+      },
+      {
+        "command": "red.check",
+        "title": "Check notes (red check)",
+        "category": "RED"
+      },
+      {
+        "command": "red.fix",
+        "title": "Update moved notes (red fix)",
+        "category": "RED"
+      },
+      {
+        "command": "red.editProfile",
+        "title": "Tell the tutor about yourself",
+        "category": "RED"
+      },
+      {
+        "command": "red.setApiKey",
+        "title": "Set the tutor's API key",
+        "category": "RED"
+      },
+      {
+        "command": "red.reload",
+        "title": "Reload notes",
+        "category": "RED"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "red.askTutor",
+        "key": "ctrl+alt+t",
+        "mac": "cmd+alt+t",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "red.showNotesHere",
+        "key": "ctrl+alt+n",
+        "mac": "cmd+alt+n",
+        "when": "editorTextFocus"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "red.askTutor",
+          "group": "red@1"
+        },
+        {
+          "command": "red.showNotesHere",
+          "group": "red@2"
+        },
+        {
+          "command": "red.showGraph",
+          "group": "red@3"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "red.showGraph",
+          "when": "view == red.paths",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "RED",
+      "properties": {
+        "red.tutor.provider": {
+          "type": "string",
+          "enum": [
+            "anthropic",
+            "openai-compatible"
+          ],
+          "default": "anthropic",
+          "markdownDescription": "`anthropic` uses Claude (key from **RED: Set the tutor's API key**, or `ANTHROPIC_API_KEY`). `openai-compatible` talks to any server with the OpenAI chat API, such as a local model in Ollama or llama.cpp."
+        },
+        "red.tutor.model": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The model to use. Empty means the provider's default: `claude-opus-5-5`, or `qwen2.5-coder:14b` for a local server."
+        },
+        "red.tutor.baseUrl": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "For `openai-compatible`: the server's address, e.g. `http://localhost:11434/v1` for Ollama."
+        },
+        "red.codeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a lens above each annotated piece of code."
+        },
+        "red.predictFirst": {
+          "type": "boolean",
+          "default": true,
+          "description": "When a note has a prediction activity, ask for the prediction before showing the note."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "package": "node build.mjs --package"
+  },
+  "devDependencies": {}
+}

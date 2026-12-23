@@ -1,0 +1,47 @@
+body { font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); color: var(--vscode-foreground); padding: 0 16px 16px; line-height: 1.5; }
+a { color: var(--vscode-textLink-foreground); text-decoration: none; cursor: pointer; }
+a:hover { text-decoration: underline; }
+code, pre { font-family: var(--vscode-editor-font-family); font-size: 0.95em; }
+code { background: var(--vscode-textCodeBlock-background); padding: 0 3px; border-radius: 3px; }
+pre { background: var(--vscode-textCodeBlock-background); padding: 8px; overflow-x: auto; border-radius: 4px; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; margin: 8px 0; }
+th, td { border: 1px solid var(--vscode-panel-border); padding: 3px 8px; }
+header { border-bottom: 2px solid #c0392b; margin: 12px 0 8px; padding-bottom: 6px; }
+header h1 { margin: 2px 0; font-size: 1.4em; text-transform: capitalize; }
+.where, .kinds, .small { color: var(--vscode-descriptionForeground); font-size: 0.9em; }
+nav { margin: 8px 0; display: flex; flex-wrap: wrap; gap: 6px; }
+button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: none; padding: 4px 10px; border-radius: 3px; cursor: pointer; }
+button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+button[data-action="submitAnswer"], button[data-action="launch"], button[data-action="runCheck"], button[data-action="parsons"], #ask button { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+aside { margin: 10px 0; padding: 6px 10px; border-left: 3px solid var(--vscode-panel-border); color: var(--vscode-descriptionForeground); }
+aside.ask { border-left-color: #c0392b; color: var(--vscode-foreground); }
+details { margin: 10px 0; }
+summary { cursor: pointer; font-weight: 600; }
+.task { border-left: 3px solid #c0392b; padding-left: 10px; }
+.answer textarea, #question { width: 100%; box-sizing: border-box; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); font-family: inherit; padding: 6px; }
+.locked { color: var(--vscode-descriptionForeground); font-style: italic; }
+.pass { color: var(--vscode-testing-iconPassed, #3fb950); }
+.fail { color: var(--vscode-errorForeground); }
+pre.pass, pre.fail { color: var(--vscode-foreground); border-left: 3px solid; }
+pre.pass { border-color: #3fb950; } pre.fail { border-color: #e5534b; }
+.parsons ol { padding-left: 20px; }
+.parsons li { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 3px 0; padding: 2px 4px; background: var(--vscode-textCodeBlock-background); border-radius: 3px; }
+.parsons li code { white-space: pre; background: none; }
+.parsons li.dropped { opacity: 0.35; text-decoration: line-through; }
+.parsons .tools button { padding: 0 6px; }
+ol.path li.done a::after { content: "  ✓"; color: #3fb950; }
+#tutor { border-top: 2px solid var(--vscode-panel-border); margin-top: 24px; padding-top: 4px; }
+#tutor h2 { font-size: 1.1em; margin: 6px 0 2px; }
+#subject { color: var(--vscode-descriptionForeground); font-size: 0.9em; margin-bottom: 6px; }
+.msg { margin: 8px 0; padding: 6px 10px; border-radius: 6px; }
+.msg.user { background: var(--vscode-editor-inactiveSelectionBackground); }
+.msg.tutor { border-left: 3px solid #c0392b; }
+.msg.streaming { white-space: pre-wrap; }
+.thinking { color: var(--vscode-descriptionForeground); font-style: italic; }
+#ask { display: flex; flex-direction: column; gap: 6px; }
+#ask button { align-self: flex-end; }
+.toast { position: fixed; bottom: 12px; right: 12px; max-width: 60%; background: var(--vscode-notifications-background); color: var(--vscode-notifications-foreground); border: 1px solid var(--vscode-notifications-border, #555); padding: 8px 12px; border-radius: 4px; }
+.toast.error { border-color: var(--vscode-errorForeground); }
+.empty { color: var(--vscode-descriptionForeground); margin-top: 24px; }
+kbd { border: 1px solid var(--vscode-panel-border); border-radius: 3px; padding: 0 4px; }

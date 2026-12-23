@@ -1,0 +1,25 @@
+{
+  "name": "red",
+  "version": "0.1.0",
+  "description": "RED: Richly Embedded Documentation",
+  "directories": {
+    "doc": "docs",
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "markdown-it": "^15.0.3"
+  },
+  "bin": {
+    "red": "cli/red.js"
+  },
+  "private": true,
+  "devDependencies": {
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2"
+  }
+}

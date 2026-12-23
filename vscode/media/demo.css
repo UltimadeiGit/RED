@@ -1,0 +1,26 @@
+body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); margin: 0; padding: 8px; display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; }
+button { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border: none; padding: 4px 10px; border-radius: 3px; cursor: pointer; margin: 0 4px 4px 0; }
+#bar { flex: none; }
+#status { flex: none; min-height: 1.4em; color: var(--vscode-descriptionForeground); }
+#main { flex: 1; display: flex; gap: 8px; min-height: 0; }
+#view { flex: 1; width: 100%; height: 100%; background: #1b1b1b; border-radius: 4px; cursor: crosshair; }
+#side { width: 240px; overflow-y: auto; font-size: 0.9em; }
+#info table { margin-top: 4px; } #info td { padding: 0 6px 0 0; }
+#history { padding-left: 18px; margin: 0; } #history li:first-child { font-weight: bold; }
+.swatch, .dot { display: inline-block; width: 12px; height: 12px; margin: 0 3px 0 6px; vertical-align: middle; }
+.dot { border-radius: 50%; }
+#command { flex: none; display: flex; gap: 6px; margin-top: 6px; }
+#line { flex: 1; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); padding: 4px; font-family: var(--vscode-editor-font-family); }
+#log { flex: none; max-height: 90px; overflow-y: auto; font-size: 0.8em; color: var(--vscode-descriptionForeground); margin: 4px 0 0; }
+#script { width: 300px; height: 60vh; background: var(--vscode-input-background); color: var(--vscode-input-foreground); font-family: var(--vscode-editor-font-family); }
+#shots { display: flex; flex-wrap: wrap; gap: 8px; overflow-y: auto; }
+#shots figure { margin: 0; width: calc(50% - 8px); } #shots img { width: 100%; border-radius: 4px; }
+.hint { font-size: 0.85em; color: var(--vscode-descriptionForeground); width: 300px; }
+h3 { margin: 4px 0; }
+@media (max-width: 760px) {
+  #main { flex-direction: column; }
+  #side { width: auto; max-height: 32%; }
+  #script { width: 100%; height: 22vh; }
+  .hint { width: auto; }
+  #shots figure { width: 100%; }
+}

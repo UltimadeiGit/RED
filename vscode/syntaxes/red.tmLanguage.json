@@ -1,0 +1,10 @@
+{
+  "scopeName": "text.red",
+  "name": "RED notes",
+  "patterns": [
+    { "match": "^(##)\\s+([A-Za-z0-9_.-]+)\\s*$", "captures": { "1": { "name": "punctuation.definition.heading.markdown" }, "2": { "name": "entity.name.section.red markup.heading" } } },
+    { "match": "^(at|sym|hash|up|kind|concepts|ask|about|demo|visit|sandbox|needs|see|next)(:)(.*)$", "captures": { "1": { "name": "keyword.other.red" }, "2": { "name": "punctuation.separator.red" }, "3": { "name": "string.unquoted.red" } } },
+    { "match": "\\[\\[[^\\]]+\\]\\]", "name": "markup.underline.link.red" },
+    { "include": "text.html.markdown" }
+  ]
+}
