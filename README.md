@@ -53,4 +53,6 @@ cd vscode && node build.mjs --install   # build and install the extension
 
 In VS Code: hover over annotated code, open **RED** in the activity bar for paths, run **RED: Explore the concept graph** (or the graph icon on the Paths view, or **Show in the graph** on any note) to see how everything connects, and press `Ctrl+Alt+T` to ask the tutor about the code at the cursor. Set a key with **RED: Set the tutor's API key**, or point `red.tutor.provider` at a local model (`openai-compatible`, e.g. Ollama at `http://localhost:11434/v1`). **RED: Tell the tutor about yourself** writes the profile the tutor reads.
 
+The explorer hides each `.red` file that sits beside its source file, and marks the source file with an **R** instead. Right-click in the code and choose **Open this file's .red file** to edit the notes. To see the files again, set `"**/*.red": false` under `files.exclude` in your settings. Notes that stand alone, such as `red/concepts.red`, always show.
+
 What RED keeps about you (profile, progress, what the tutor has noticed, sandboxes) is in `~/.red`, and never in the repository.

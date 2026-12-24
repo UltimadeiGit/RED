@@ -9,6 +9,7 @@ const { Panel } = require('./panel');
 const { Launcher } = require('./demos');
 const { PathsView, FileNotesView } = require('./views');
 const { GraphView } = require('./graphView');
+const { NoteBadges, notesFileOf, isFile } = require('./noteFiles');
 const { hoverNote, hoverPredictFirst, markdownString } = require('./render');
 const { fix, ack } = require('../../core/check');
 const { ensureProfile } = require('../../core/learner');
@@ -143,6 +144,11 @@ async function activate(context) {
   watcher.onDidChange(reload);
   watcher.onDidCreate(reload);
   watcher.onDidDelete(reload);
+
+  const badges = new NoteBadges();
+  sub(vscode.window.registerFileDecorationProvider(badges));
+  watcher.onDidCreate((uri) => badges.refresh(uri));
+  watcher.onDidDelete((uri) => badges.refresh(uri));
   sub(vscode.workspace.onDidSaveTextDocument((doc) => {
     if (!doc.fileName.endsWith('.red') && state.projectFor(doc.fileName)) refreshDiagnostics();
   }));
@@ -214,6 +220,15 @@ async function activate(context) {
     const pick = here[0] || all.find((n) => n.whole) || all[0];
     if (!pick) throw new Error('There are no RED notes on this file.');
     panel.show(pick.note.key);
+  });
+
+  // The explorer hides these files, so this is the way to one.
+  command('red.openNotesFile', async () => {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor) throw new Error('Open a file first, to open its notes.');
+    const uri = notesFileOf(editor.document.uri);
+    if (!await isFile(uri)) throw new Error('There is no .red file beside this file.');
+    await vscode.window.showTextDocument(uri, { viewColumn: vscode.ViewColumn.Beside });
   });
 
   command('red.askTutor', async (arg) => {

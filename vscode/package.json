@@ -24,6 +24,13 @@
     }
   },
   "contributes": {
+    "configurationDefaults": {
+      "files.exclude": {
+        "**/*.red": {
+          "when": "$(basename)"
+        }
+      }
+    },
     "languages": [
       {
         "id": "red",
@@ -86,6 +93,11 @@
         "category": "RED"
       },
       {
+        "command": "red.openNotesFile",
+        "title": "Open this file's .red file",
+        "category": "RED"
+      },
+      {
         "command": "red.openPanel",
         "title": "Open the RED panel",
         "category": "RED"
@@ -143,6 +155,11 @@
         {
           "command": "red.showGraph",
           "group": "red@3"
+        },
+        {
+          "command": "red.openNotesFile",
+          "when": "resourceScheme == file && resourceLangId != red",
+          "group": "red@4"
         }
       ],
       "view/title": [
