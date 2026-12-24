@@ -8,6 +8,7 @@ const { resolve, hashLines } = require('../core/anchor');
 const { parse, setMeta } = require('../core/format');
 const { Workspace } = require('../core/project');
 const { check, fix, ack } = require('../core/check');
+const { makeSandbox } = require('../core/sandbox');
 
 const SRC = ['fn a() {', '    one();', '}', '', 'fn b() {', '    two();', '}'];
 const anchorB = { start: 5, end: 7, sym: 'fn b', hash: hashLines(SRC.slice(4, 7)) };
@@ -119,4 +120,36 @@ test('islands are errors', () => {
   fs.writeFileSync(path.join(app, 'alone.red'), '## alone\nkind: concept\n\nNobody links here.\n');
   const p = new Workspace().load(app);
   assert.ok(check(p).some((i) => i.code === 'island'));
+});
+
+test('cargo sandboxes can share a build folder: each has its own version and new dates', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'red-cargo-'));
+  const root = path.join(ws, 'app');
+  const made = [];
+  try {
+    fs.mkdirSync(root);
+    fs.writeFileSync(path.join(ws, 'Cargo.toml'), '[workspace]\nmembers = ["app"]\n[workspace.package]\nversion = "0.3.0"\n');
+    fs.writeFileSync(path.join(root, 'red.toml'), `name = "${path.basename(ws)}"\n[sandbox]\nkind = "cargo"\nworkspace = ".."\n`);
+    fs.writeFileSync(path.join(root, 'main.rs'), 'fn main() {}\n');
+    const old = new Date(2020, 0, 1);
+    fs.utimesSync(path.join(root, 'main.rs'), old, old);
+    const version = (manifest, activity) => {
+      fs.writeFileSync(path.join(root, 'Cargo.toml'), manifest);
+      const dir = makeSandbox(new Workspace().load(root), activity);
+      made.push(path.dirname(dir));
+      assert.ok(fs.statSync(path.join(dir, 'main.rs')).mtimeMs > old.getTime());
+      const text = fs.readFileSync(path.join(dir, 'Cargo.toml'), 'utf8');
+      assert.match(text, /\[dependencies\]\nx = "1"/);
+      return /^version = "(.*)"$/m.exec(text)[1];
+    };
+    const rest = '\n[dependencies]\nx = "1"\n';
+    const one = version(`[package]\nname = "a"\nversion.workspace = true${rest}`, 'make_it');
+    const two = version(`[package]\nname = "a"\nversion = "0.3.0"${rest}`, 'make-it');
+    assert.match(one, /^0\.3\.0\+make-it\.[0-9a-f]{8}$/);
+    assert.match(two, /^0\.3\.0\+make-it\.[0-9a-f]{8}$/);
+    assert.notStrictEqual(one, two);
+    assert.match(version(`[package]\nname = "a"${rest}`, 'x'), /^0\.0\.0\+x\./);
+  } finally {
+    [ws, ...made].forEach((d) => fs.rmSync(d, { recursive: true, force: true }));
+  }
 });

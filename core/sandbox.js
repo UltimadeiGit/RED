@@ -6,8 +6,11 @@
 // into a workspace of its own that builds against its dependencies where they are:
 // `workspace = true` entries are filled in from the real workspace, relative
 // paths made absolute, and the real Cargo.lock copied so versions match. Builds
-// share one target folder, so only the copied crate itself is compiled again.
+// share one target folder, so only the copied crate itself is compiled again. Cargo
+// tells packages apart by name, version and path *within their workspace*, which are
+// the same for every copy, so each gets a version of its own (`0.1.0+trace-scent.1f3a…`).
 
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -45,14 +48,19 @@ function sandboxEnv(project) {
   return env;
 }
 
-function copy(from, to) {
+function copy(from, to, now = new Date()) {
   fs.mkdirSync(to, { recursive: true });
   for (const e of fs.readdirSync(from, { withFileTypes: true })) {
     if (SKIP.has(e.name)) continue;
     const a = path.join(from, e.name);
     const b = path.join(to, e.name);
-    if (e.isDirectory()) copy(a, b);
-    else fs.copyFileSync(a, b);
+    if (e.isDirectory()) copy(a, b, now);
+    else {
+      fs.copyFileSync(a, b);
+      // On Windows a copy keeps the old date, and a sandbox made afresh would then
+      // look older than what was last built from it.
+      fs.utimesSync(b, now, now);
+    }
   }
 }
 
@@ -109,10 +117,24 @@ function cargo(project, dir) {
     return line.replace(/path\s*=\s*"([^"]+)"/g, (m, p) =>
       `path = ${JSON.stringify(path.resolve(project.root, p).split(path.sep).join('/'))}`);
   });
+  ownVersion(lines, dir);
   lines.push('', '# Made by RED: this copy is a workspace of its own.', '[workspace]', '');
   fs.writeFileSync(manifest, lines.join(eol));
   const lock = path.join(ws, 'Cargo.lock');
   if (fs.existsSync(lock)) fs.copyFileSync(lock, path.join(dir, 'Cargo.lock'));
+}
+
+// Marks the package's version as this copy's, which changes nothing about how it is built.
+function ownVersion(lines, dir) {
+  const name = path.basename(dir).replace(/[^0-9A-Za-z]+/g, '-');
+  const mark = `${name}.${crypto.createHash('sha256').update(dir).digest('hex').slice(0, 8)}`;
+  const start = lines.findIndex((l) => /^\s*\[package\]/.test(l));
+  if (start < 0) throw new Error('its Cargo.toml has no [package]');
+  let end = lines.findIndex((l, i) => i > start && /^\s*\[/.test(l));
+  if (end < 0) end = lines.length;
+  const at = lines.findIndex((l, i) => i > start && i < end && /^\s*version\s*=/.test(l));
+  if (at < 0) lines.splice(start + 1, 0, `version = "0.0.0+${mark}"`);
+  else lines[at] = lines[at].replace(/=\s*(["'])([^"'+]+)[^"']*\1/, (m, q, v) => `= "${v}+${mark}"`);
 }
 
 function listSandboxes() {

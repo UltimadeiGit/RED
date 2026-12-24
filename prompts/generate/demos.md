@@ -11,7 +11,8 @@ with a `### config` for one of RED's runners:
   `apply`/`all`/`find`/`undo` as you design them), and config with `command`, `cwd`, `layout`,
   `color`, `click` and `buttons`;
 - `script`: a command with `{script}` and `{out}` placeholders that runs the program from a
-  script and saves pictures into a folder, with the script in a `### script` part.
+  script and saves pictures into a folder, with the script in a `### script` part. If the script's
+  lines are timed in ticks, say how many there are in a second with `"ticksPerSecond"`.
 
 How the code can be run: {{runnable}}. {{runPolicy}}
 

@@ -112,9 +112,11 @@ class Launcher {
   script(note, config, where) {
     const out = path.join(HOME, 'demo-out', note.project.name, note.id);
     fs.mkdirSync(out, { recursive: true });
+    // How long a tick is depends on the program, so its demo has to say.
+    const rate = Number(config.ticksPerSecond) > 0 ? ` (${Number(config.ticksPerSecond)} a second)` : '';
     const panel = this.webview('red.script', `${note.id}${where.label}`, [vscode.Uri.file(out)]);
     this.page(panel, 'script.js', `<div id="top"><button id="run">Run the script</button> <span id="status"></span></div>
-<div id="main"><div><h3>Script</h3><textarea id="script" spellcheck="false"></textarea><p class="hint">One instruction per line, starting with the tick (120 a second). Edit it and run again.</p></div>
+<div id="main"><div><h3>Script</h3><textarea id="script" spellcheck="false"></textarea><p class="hint">One instruction per line, starting with the tick${rate}. Edit it and run again.</p></div>
 <div><h3>Pictures</h3><div id="shots"></div></div></div><pre id="log"></pre>`);
     panel.webview.onDidReceiveMessage((m) => {
       if (m.type === 'ready') {
