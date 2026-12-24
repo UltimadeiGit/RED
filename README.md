@@ -5,17 +5,18 @@ Code written by agents can be understood by people, if the understanding is buil
 - **Notes** (`.red` files next to source files) explain what the code can't say about itself: purpose, rationale, what happens at runtime, invariants, pitfalls, subgoals. The agent writing the code writes the first notes (*seeds*).
 - **Other agents** then check the notes against the code, link them into one graph across projects, and add **activities** (predict, trace, explain, Parsons, modify, make), **demos** that run the real code, and **paths** through it all.
 - **A tutor**, given the notes nearest the learner's cursor, their background and what they've done, guides with questions rather than answers.
-- **`red check`** in CI keeps notes true: moved code is followed automatically, and edited code flags its notes for review.
+- **`red check`** in CI keeps notes true: moved code is followed automatically, and edited code flags its notes for review. **`red review`** has an agent do that review and propose the changes in a pull request.
 
 ## Layout
 
 | | |
 |---|---|
 | `core/` | the format, anchoring, checks, sandboxes, tutor context and model providers (plain Node, no dependencies except the Anthropic SDK) |
-| `cli/red.js` | `red check`, `fix`, `ack`, `graph`, `show`, `context`, `sandbox` |
+| `cli/red.js` | `red check`, `fix`, `ack`, `review`, `graph`, `show`, `context`, `sandbox`, `generate` |
 | `vscode/` | the VS Code extension: hovers, lenses, problems, the RED panel, paths, demos, the tutor |
 | `prompts/` | the agent roles: `author-seed`, `verifier`, `linker`, `activity-designer`, `demo-builder`, `path-curator`, `review-change`, and `tutor` |
-| `docs/FORMAT.md` | the file format, links, statuses and CI |
+| `docs/FORMAT.md` | the file format, links and statuses |
+| `docs/CI.md` | checking notes on GitHub, and having Claude review them there |
 
 ## Adding RED to a codebase that has none
 
@@ -45,7 +46,8 @@ examples of the standard expected in `prompts/examples/`, from an invented codeb
 ```sh
 npm install
 node cli/red.js check --root path/to/project
-node --test test/                       # the tests
+node cli/red.js review path/to/project  # an agent reviews what check flags
+npm test                                # the tests
 cd vscode && node build.mjs --install   # build and install the extension
 ```
 

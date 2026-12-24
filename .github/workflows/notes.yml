@@ -1,0 +1,169 @@
+# For other repositories to call: checks their notes, and has Claude review what the
+# check flags. docs/CI.md says how to set it up.
+#
+# Claude's key and the right to write never meet in one job: `review` has the key and
+# can only read, and `propose` can write and sees nothing but a patch to RED's files.
+name: Notes
+on:
+  workflow_call:
+    inputs:
+      red:
+        description: The command that runs RED
+        type: string
+        default: npx --yes github:UltimadeiGit/RED
+      branch:
+        description: Pushes to this branch are reviewed, besides pull requests (default, the default branch)
+        type: string
+        default: ''
+      submodules:
+        description: As for actions/checkout
+        type: string
+        default: 'false'
+      model:
+        description: The model that reviews (default, Claude Code's own)
+        type: string
+        default: ''
+      claude-version:
+        description: The version of @anthropic-ai/claude-code
+        type: string
+        default: 2.1.358
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        description: For a Claude subscription, made with `claude setup-token`
+        required: false
+      ANTHROPIC_API_KEY:
+        description: For the Claude API, instead of the token
+        required: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: $RED check
+        env:
+          RED: ${{ inputs.red }}
+
+  review:
+    needs: check
+    # Not on RED's own proposals, or they would be followed by more of them.
+    if: >-
+      failure() && !startsWith(github.head_ref || github.ref_name, 'red/notes/') &&
+      (github.event_name == 'pull_request' ||
+      github.ref_name == (inputs.branch || github.event.repository.default_branch))
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    concurrency:
+      group: red-notes-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.pack.outputs.changed }}
+    env:
+      RED: ${{ inputs.red }}
+    steps:
+      # Pull requests from forks never see secrets, so they end here too.
+      - id: key
+        env:
+          FOUND: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          echo "found=$FOUND" >> "$GITHUB_OUTPUT"
+          if [ "$FOUND" != true ]; then
+            echo "::notice::No Claude key here, so the notes above are left for a person to review."
+          fi
+      - if: steps.key.outputs.found == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # RED shows Claude how the code changed since its notes did.
+          fetch-depth: 0
+          submodules: ${{ inputs.submodules }}
+          persist-credentials: false
+      - if: steps.key.outputs.found == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - if: steps.key.outputs.found == 'true'
+        run: npm install --global "@anthropic-ai/claude-code@$VERSION"
+        env:
+          VERSION: ${{ inputs.claude-version }}
+      - if: steps.key.outputs.found == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          # An empty key would be tried before the other one.
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          mkdir -p "$RUNNER_TEMP/red-review"
+          $RED review --report "$RUNNER_TEMP/red-review/report.md" ${MODEL:+--model "$MODEL"} ||
+            echo "::warning::Not every note could be settled. The report says which."
+          if [ -f "$RUNNER_TEMP/red-review/report.md" ]; then cat "$RUNNER_TEMP/red-review/report.md" >> "$GITHUB_STEP_SUMMARY"; fi
+      - id: pack
+        if: steps.key.outputs.found == 'true'
+        run: |
+          git add --all
+          git diff --cached --binary -- ':(glob)**/*.red' ':(glob)**/red.toml' ':(glob)**/red/**' > "$RUNNER_TEMP/red-review/notes.patch"
+          if [ -s "$RUNNER_TEMP/red-review/notes.patch" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.pack.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: red-review
+          path: ${{ runner.temp }}/red-review
+          retention-days: 7
+
+  propose:
+    needs: review
+    if: always() && needs.review.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ONTO: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: red-review
+          path: ${{ runner.temp }}/red-review
+      - run: |
+          git apply --index "$RUNNER_TEMP/red-review/notes.patch"
+          if git diff --cached --name-only | grep -vE '(\.red|(^|/)red\.toml|(^|/)red/.+)$'; then
+            echo "::error::The patch changes more than RED's files."
+            exit 1
+          fi
+          from="red/notes/$ONTO"
+          title="Bring the notes back in line with the code"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -B "$from"
+          git commit --quiet --message "$title"
+          git push --force origin "HEAD:refs/heads/$from"
+          {
+            echo "The code on \`$ONTO\` changed and its RED notes did not, so Claude has reviewed them. It read the code but couldn't run it, and wasn't there when it was written: **check the reasons before merging**, above all where a note says why."
+            echo
+            cat "$RUNNER_TEMP/red-review/report.md"
+          } > "$RUNNER_TEMP/body.md"
+          open=$(gh pr list --head "$from" --base "$ONTO" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh pr edit "$open" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          elif ! gh pr create --head "$from" --base "$ONTO" --title "$title" --body-file "$RUNNER_TEMP/body.md"; then
+            echo "::error::The notes are on the branch $from, but no pull request could be opened. Allow it under Settings > Actions > General > Workflow permissions."
+            exit 1
+          fi

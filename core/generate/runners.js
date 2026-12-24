@@ -107,11 +107,13 @@ function badInput(schema, input) {
 
 const PRESETS = {
   // Claude Code, headless. acceptEdits lets it write files; without --allow-run
-  // it has no shell at all.
-  'claude-code': ({ model, allowRun }) => ({
+  // it has no shell at all. `restricted` also keeps it to the codebase's folder,
+  // and away from the codebase's own hooks and settings.
+  'claude-code': ({ model, allowRun, restricted }) => ({
     argv: ['claude', '-p', '--output-format', 'json',
       '--permission-mode', allowRun ? 'bypassPermissions' : 'acceptEdits',
       '--tools', allowRun ? 'Read,Glob,Grep,Write,Edit,Bash' : 'Read,Glob,Grep,Write,Edit',
+      ...(restricted && !allowRun ? ['--restricted', '--strict-mcp-config'] : []),
       ...(model ? ['--model', model] : [])],
     input: 'stdin',
     parse: (out) => {
@@ -131,8 +133,8 @@ const PRESETS = {
   }),
 };
 
-function commandRunner({ preset, argv: custom, model, allowRun = false, timeoutMinutes = 60 } = {}) {
-  const spec = custom ? { argv: custom, input: custom.some((a) => a.includes('{prompt')) ? 'arg' : 'stdin' } : PRESETS[preset]({ model, allowRun });
+function commandRunner({ preset, argv: custom, model, allowRun = false, restricted = false, timeoutMinutes = 60 } = {}) {
+  const spec = custom ? { argv: custom, input: custom.some((a) => a.includes('{prompt')) ? 'arg' : 'stdin' } : PRESETS[preset]({ model, allowRun, restricted });
   return {
     name: custom ? custom[0] : preset,
     writesSafely: false,

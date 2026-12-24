@@ -87,19 +87,6 @@ Whitespace and line endings are ignored, so reformatting is never a change.
 
 ## CI
 
-```yaml
-# .github/workflows/red.yml
-name: RED
-on: [push, pull_request]
-jobs:
-  notes:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npx --yes github:<you>/red check --root apps/digest   # or a path to a checkout of red
-      - run: npx --yes github:<you>/red check --root .
-```
+[CI.md](CI.md) sets up a GitHub workflow that runs `red check`, and has Claude review what it flags.
 
-A bot may run `red fix` and commit the result, since `moved` and `unstamped` need no judgement. `changed` and `upstream` must be reviewed by a person or an agent (`prompts/review-change.md`).
+A bot may run `red fix` and commit the result, since `moved` and `unstamped` need no judgement. `changed` and `upstream` must be reviewed by a person or an agent (`prompts/review-change.md`). `red review` has an agent do it, for a person to approve.

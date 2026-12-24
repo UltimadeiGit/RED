@@ -3,6 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const { Workspace } = require('../core/project');
 const { check, fix, ack, graph, components } = require('../core/check');
 
@@ -18,6 +19,8 @@ const HELP = `red: Richly Embedded Documentation
   red sandbox ACTIVITY         make a copy of the project to work in for an activity
   red generate [DIR]           add RED to a codebase that has none: plan, seed, verify,
                                link, activities, path (see below)
+  red review [PROJECT...]      have an agent review what check reports, and correct the
+                               notes (see below; docs/CI.md has it run on GitHub)
 
   --root DIR   the project (default: the nearest red.toml above the current folder)
 
@@ -35,12 +38,19 @@ red generate options
   --allow-run          let agents run commands, to check claims by running them
   --demos              also build demos (needs a runnable codebase)
   --force              redo tasks already done; --replan to make a new plan
-  --dry-run            write the prompts to .red-gen/prompts/ instead of running them`;
+  --dry-run            write the prompts to .red-gen/prompts/ instead of running them
+
+red review options: --runner, --model, --allow-run and --dry-run as above, and
+  PROJECT...           folders with a red.toml (default: the nearest one)
+  --root DIR           what the agent may read (default: the whole git repository)
+  --seed a,b           also write first notes for these files (paths from the root)
+  --max-tasks N        stop after N tasks, of about ten notes each (default 20)
+  --report FILE        write what was decided, and why, as Markdown`;
 
 function main(argv) {
   const args = [];
   const flags = {};
-  const valued = new Set(['root', 'runner', 'model', 'stages', 'files', 'max-files', 'concurrency', 'command', 'effort']);
+  const valued = new Set(['root', 'runner', 'model', 'stages', 'files', 'max-files', 'concurrency', 'command', 'effort', 'seed', 'max-tasks', 'report']);
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i].startsWith('--') ? argv[i].slice(2) : null;
     if (name && valued.has(name)) flags[name] = argv[++i];
@@ -53,6 +63,7 @@ function main(argv) {
     return 0;
   }
   if (command === 'generate') return generate(args[0] || flags.root || '.', flags);
+  if (command === 'review') return review(args, flags);
   const root = flags.root ? path.resolve(flags.root) : findRoot(process.cwd());
   if (!root) {
     console.error('red: no red.toml here or above');
@@ -146,6 +157,29 @@ function generate(dir, flags) {
     demos: Boolean(flags.demos), force: Boolean(flags.force), replan: Boolean(flags.replan), dryRun: Boolean(flags['dry-run']),
   });
   return g.run().then(() => 0);
+}
+
+function review(projects, flags) {
+  const { Reviewer } = require('../core/review');
+  const nearest = findRoot(process.cwd());
+  if (!projects.length && !nearest) throw new Error('no red.toml here or above');
+  const found = projects.length ? projects.map((p) => path.resolve(flags.root || '.', p)) : [nearest];
+  for (const p of found) if (!fs.existsSync(path.join(p, 'red.toml'))) throw new Error(`${p} has no red.toml`);
+  const reviewer = new Reviewer(flags.root || gitRoot(found[0]) || found[0], {
+    projects: found, seed: flags.seed ? flags.seed.split(',').map((x) => x.trim()).filter(Boolean) : [],
+    runner: flags.runner || 'claude-code', model: flags.model, command: flags.command, effort: flags.effort,
+    allowRun: Boolean(flags['allow-run']), dryRun: Boolean(flags['dry-run']), report: flags.report,
+    maxTasks: flags['max-tasks'] ? Number(flags['max-tasks']) : undefined,
+  });
+  return reviewer.run().then((clean) => (clean ? 0 : 1));
+}
+
+function gitRoot(dir) {
+  try {
+    return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return null;
+  }
 }
 
 function findRoot(dir) {

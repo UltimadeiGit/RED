@@ -225,6 +225,12 @@ function fix(project) {
   return [...new Set(changed)];
 }
 
+// Moves a note on edited code to where that code is now. It stays flagged.
+function reanchor(note) {
+  const state = anchorState(note);
+  if (state && state.status === 'changed') writeMeta(note, { at: atText(state, note.anchor) });
+}
+
 // Records that a note has been reviewed against its code as it now is.
 function ack(note) {
   const changes = {};
@@ -242,4 +248,4 @@ function ack(note) {
   return state;
 }
 
-module.exports = { check, fix, ack, graph, components, anchorState, upstream, KINDS, sourceText };
+module.exports = { check, fix, ack, reanchor, graph, components, anchorState, upstream, KINDS, sourceText };

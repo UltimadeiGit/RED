@@ -500,4 +500,4 @@ function gitClean(root) {
   }
 }
 
-module.exports = { Generator, ALL_STAGES };
+module.exports = { Generator, ALL_STAGES, snapshot };

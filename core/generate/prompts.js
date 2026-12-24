@@ -17,6 +17,7 @@ const STAGES = {
   activities: { guides: ['activity-designer.md'], examples: ['4-activities.md'] },
   path: { guides: ['path-curator.md'], examples: ['5-path.md'] },
   demos: { guides: ['demo-builder.md'], examples: [] },
+  review: { guides: ['review-change.md', 'author-seed.md'], examples: ['1-code-notes.md'] },
 };
 
 function system(stage) {

@@ -1,7 +1,7 @@
 # How this job works
 
-You are one of several agents adding RED (Richly Embedded Documentation) to a codebase that
-doesn't have it yet. RED puts teaching material beside the code, in `.red` files, so that a
+You are one of several agents who write RED (Richly Embedded Documentation) for a codebase, or
+keep it true. RED puts teaching material beside the code, in `.red` files, so that a
 capable programmer who is new to this codebase can come to understand it well enough to change
 it. Other agents handle the other stages; this job is only the task below.
 
