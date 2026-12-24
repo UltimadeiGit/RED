@@ -11,8 +11,8 @@ title = "Digest, a newsletter sender"
 [depends]          # projects this one builds on; links into them are tracked
 jobq = "../jobq"
 
-[examples]         # projects that use this one; linkable, but never tracked
-digest = "../digest"
+[examples]         # projects that use this one; linkable, but never tracked, and
+digest = "../digest"   # left out where this project is only a dependency
 
 [tutor]
 overview = ["README.md"]   # read by the tutor before every conversation

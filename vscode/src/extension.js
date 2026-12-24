@@ -162,6 +162,10 @@ async function activate(context) {
   command('red.open', async ({ target, from, reveal, sandbox } = {}) => {
     const r = state.resolve(target, from);
     if (r.error) throw new Error(r.error);
+    if (r.absent) {
+      vscode.window.showInformationMessage(`RED: this leads to '${r.absent}', an example that isn't loaded here. Open the repository it belongs to, to see it.`);
+      return;
+    }
     if (r.source) {
       const doc = await vscode.workspace.openTextDocument(path.join(r.project.root, r.source));
       const line = new vscode.Range(r.start - 1, 0, r.end - 1, 0);

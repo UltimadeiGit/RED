@@ -113,6 +113,7 @@ function main(argv) {
     case 'show': {
       const r = project.resolve(args[0], { file: null });
       if (r.error) throw new Error(r.error);
+      if (r.absent) throw new Error(notHere(r, project));
       if (!r.note) {
         console.log(`${r.project.name}:${r.source}:${r.start}`);
         return 0;
@@ -122,7 +123,7 @@ function main(argv) {
       console.log(n.body);
       for (const l of n.links) {
         const t = n.project.resolve(l.target, n);
-        console.log(`  -> ${l.target}: ${t.note ? t.note.key : t.error || `${t.source}:${t.start}`}`);
+        console.log(`  -> ${l.target}: ${t.note ? t.note.key : t.error || (t.absent ? notHere(t, n.project) : `${t.source}:${t.start}`)}`);
       }
       return 0;
     }
@@ -207,6 +208,10 @@ function findNotes(project, target) {
   const r = project.resolve(target, { file: null });
   if (r.error || !r.note) throw new Error(r.error || `${target} is not a note`);
   return [r.note];
+}
+
+function notHere(r, project) {
+  return `'${r.absent}' is an example of ${project.name}, and only loaded when ${project.name} itself is the project`;
 }
 
 function report(keys, verb) {

@@ -114,6 +114,53 @@ test('a project and its dependency: fix, drift, ack and upstream changes', () =>
   assert.deepStrictEqual(codes(), []);
 });
 
+test('examples are loaded for the project itself, not for those that depend on it', () => {
+  const { libDir, app } = tempProjects();
+  const demo = path.join(libDir, 'shop');
+  fs.mkdirSync(demo);
+  fs.writeFileSync(path.join(demo, 'red.toml'), 'name = "shop"\n[depends]\nlib = ".."\n');
+  fs.writeFileSync(path.join(demo, 'c.red'), '## shown\nkind: concept\n\nUses [[lib:lib.rs#b]].\n');
+  fs.writeFileSync(path.join(libDir, 'red.toml'), 'name = "lib"\n[examples]\nshop = "shop"\ngone = "gone"\n');
+  fs.appendFileSync(path.join(libDir, 'concepts.red'), '\nSee [[shop:c.red#shown]] and [[concept:shop:shown]].\n');
+  const broken = (p) => check(p).filter((i) => i.code === 'link').map((i) => i.message);
+
+  // From the app, the examples needn't even be there.
+  let ws = new Workspace();
+  const lib = ws.load(app).deps.get('lib');
+  assert.deepStrictEqual(ws.allNotes().map((n) => n.project.name).filter((n) => n === 'shop'), []);
+  assert.deepStrictEqual(lib.resolve('shop:c.red#shown', { file: null }), { absent: 'shop' });
+  assert.deepStrictEqual(broken(lib), []);
+
+  // Nor is a note reported as alone when only an example may lead to it.
+  fs.writeFileSync(path.join(libDir, 'alone.red'), '## alone\nkind: concept\n\nOnly the shop uses this.\n');
+  const stray = (p) => check(p).filter((i) => ['orphan', 'island'].includes(i.code) && i.key.endsWith('#alone')).length;
+  assert.strictEqual(stray(new Workspace().load(app).deps.get('lib')), 0);
+
+  // The library itself is strict, also when it was loaded as a dependency before.
+  assert.throws(() => new Workspace().load(libDir), /ENOENT/);
+  fs.writeFileSync(path.join(libDir, 'red.toml'), 'name = "lib"\n[examples]\nshop = "shop"\n');
+  ws = new Workspace();
+  ws.load(app);
+  const own = ws.load(libDir);
+  assert.strictEqual(own.resolve('shop:c.red#shown', { file: null }).note.id, 'shown');
+  assert.deepStrictEqual(broken(own), []);
+  assert.strictEqual(stray(own), 2);
+  fs.writeFileSync(path.join(demo, 'c.red'), '## other\nkind: concept\n\nUses [[lib:lib.rs#b]].\n');
+  assert.strictEqual(broken(new Workspace().load(libDir)).length, 2);
+});
+
+test('a repository inside another is told apart from one beside it', () => {
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), 'red-'));
+  const make = (...p) => fs.mkdirSync(path.join(top, ...p), { recursive: true });
+  make('game', '.git');
+  make('game', 'engine', 'demo');
+  make('other', '.git');
+  fs.writeFileSync(path.join(top, 'game', 'engine', '.git'), 'gitdir: elsewhere\n');
+  const nested = (p, from = top) => Workspace.isNested(path.join(top, p), from);
+  assert.deepStrictEqual(['game', 'game/engine', 'game/engine/demo', 'other'].map((p) => nested(p)), [false, true, true, false]);
+  assert.strictEqual(nested('game/engine/demo', path.join(top, 'game', 'engine')), false);
+});
+
 test('islands are errors', () => {
   const { app } = tempProjects();
   fs.appendFileSync(path.join(app, 'main.rs.red'), '');

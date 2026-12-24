@@ -24,6 +24,8 @@ class RedState {
     this.ws = new Workspace();
     this.roots = [];
     for (const uri of found) {
+      const folder = vscode.workspace.getWorkspaceFolder(uri);
+      if (folder && Workspace.isNested(path.dirname(uri.fsPath), folder.uri.fsPath)) continue;
       try {
         this.ws.load(path.dirname(uri.fsPath));
         this.roots.push(path.dirname(uri.fsPath));
@@ -85,11 +87,13 @@ class RedState {
     if (from) return from.project.resolve(target, from);
     const note = this.ws.note(target);
     if (note) return { note };
+    let absent = null;
     for (const p of this.projects()) {
       const r = p.resolve(target, { file: null });
-      if (!r.error) return r;
+      if (r.absent) absent = r;
+      else if (!r.error) return r;
     }
-    return { error: `cannot find ${target}` };
+    return absent || { error: `cannot find ${target}` };
   }
 
   // Where a note's code is now, as a location to open.

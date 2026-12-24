@@ -19,25 +19,40 @@ class Workspace {
     this.projects = new Map(); // by absolute root
   }
 
-  // Loads the project at `root` and everything it depends on.
-  load(root) {
+  // Loads the project at `root` and everything it depends on. Its examples come
+  // along only if it is the one being worked on: whoever builds on a library
+  // wants its notes, not those of everything else that uses it.
+  load(root, { examples = true } = {}) {
     root = path.resolve(root);
-    if (this.projects.has(root)) return this.projects.get(root);
-    const config = parseToml(fs.readFileSync(path.join(root, 'red.toml'), 'utf8'));
-    const project = new Project(this, root, config);
-    this.projects.set(root, project);
-    project.deps = new Map();
-    project.examples = new Map();
-    for (const [name, rel] of Object.entries(config.depends || {})) {
-      project.deps.set(name, this.load(path.resolve(root, rel)));
+    let project = this.projects.get(root);
+    if (!project) {
+      const config = parseToml(fs.readFileSync(path.join(root, 'red.toml'), 'utf8'));
+      project = new Project(this, root, config);
+      this.projects.set(root, project);
+      for (const [name, rel] of Object.entries(config.depends || {})) {
+        project.deps.set(name, this.load(path.resolve(root, rel), { examples: false }));
+      }
+      project.read();
     }
     // Projects that use this one, to point to as examples. Links to them resolve,
     // but changes in them never ask for this project's notes to be reviewed.
-    for (const [name, rel] of Object.entries(config.examples || {})) {
-      project.examples.set(name, this.load(path.resolve(root, rel)));
+    if (examples && !project.examples.size) {
+      for (const [name, rel] of Object.entries(project.config.examples || {})) {
+        project.examples.set(name, this.load(path.resolve(root, rel), { examples: false }));
+      }
     }
-    project.read();
     return project;
+  }
+
+  // Whether a project is in a repository inside another one (a submodule, say),
+  // looking no further up than `top`. Those belong to whoever keeps them there:
+  // they matter only if a project outside depends on them.
+  static isNested(root, top) {
+    let repositories = 0;
+    for (let dir = path.resolve(root); ; dir = path.dirname(dir)) {
+      if (fs.existsSync(path.join(dir, '.git'))) repositories++;
+      if (dir === path.resolve(top) || dir === path.dirname(dir)) return repositories > 1;
+    }
   }
 
   // The project that owns a file: the nearest folder above it with a red.toml.
@@ -70,6 +85,8 @@ class Project {
     this.root = root;
     this.config = config;
     this.name = config.name || path.basename(root);
+    this.deps = new Map();
+    this.examples = new Map();
   }
 
   read() {
@@ -125,6 +142,7 @@ class Project {
   // Resolves a link written in `from`. Returns one of
   //   { note }                    another note
   //   { project, source, start, end }  lines of a source file, untracked
+  //   { absent }                  into the example of that name, which isn't loaded
   //   { error }
   resolve(target, from) {
     target = target.trim();
@@ -136,6 +154,7 @@ class Project {
       if (SUGAR.includes(head)) return this.bySugar(head, rest);
       const dep = this.named(head);
       if (dep) return dep.resolve(rest, { file: null, project: dep });
+      if (this.lacksExample(head)) return { absent: head };
     }
     const line = /^(.+?):(\d+)(?:-(\d+))?$/.exec(target);
     if (line && !line[1].includes('#')) {
@@ -164,6 +183,12 @@ class Project {
     return this.deps.get(name) || this.examples.get(name) || null;
   }
 
+  // Whether `name` is an example of this project's, left out as this project was
+  // only loaded for others that depend on it.
+  lacksExample(name) {
+    return Object.hasOwn(this.config.examples || {}, name) && !this.examples.has(name);
+  }
+
   // Whether this project is, or depends on, `other`.
   dependsOn(other) {
     if (other === this) return true;
@@ -179,7 +204,7 @@ class Project {
   bySugar(kind, rest) {
     const [dep, id] = rest.includes(':') ? rest.split(':') : [null, rest];
     const start = dep ? this.named(dep) : this;
-    if (!start) return { error: `no project '${dep}'` };
+    if (!start) return this.lacksExample(dep) ? { absent: dep } : { error: `no project '${dep}'` };
     const queue = [start];
     const seen = new Set();
     while (queue.length) {

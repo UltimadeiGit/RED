@@ -172,14 +172,19 @@ function connectivity(project) {
   const g = graph(project);
   const issues = [];
   const parts = components(g);
+  // Without its examples, a project may lack the very links that join its notes.
+  // Its own check, which has them, is the one to judge.
+  const partial = (p) => Object.keys(p.config.examples || {}).some((name) => p.lacksExample(name));
+  const byKey = new Map(g.notes.map((n) => [n.key, n]));
   for (const group of parts.slice(1)) {
+    if (group.every((k) => partial(byKey.get(k).project))) continue;
     const first = g.notes.find((n) => n.key === group[0]);
     issues.push({
       severity: 'error', code: 'island', project: first.project.name, root: first.project.root, key: first.key, file: first.file, line: first.line,
       message: `${group.length} note(s) cannot be reached from the rest: ${group.slice(0, 5).join(', ')}${group.length > 5 ? ', ...' : ''}`,
     });
   }
-  for (const n of project.notes) {
+  for (const n of partial(project) ? [] : project.notes) {
     if (g.explicit.get(n.key) === 0 && !(n.anchor && n.anchor.whole)) {
       issues.push({
         severity: 'warning', code: 'orphan', project: project.name, root: project.root, key: n.key, file: n.file, line: n.line,
